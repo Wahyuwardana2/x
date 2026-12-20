@@ -1,0 +1,768 @@
+--============================================================--
+-- ELEMENTAL WEATHER AUTO TELEPORT
+-- ULTRA LIGHTWEIGHT V2
+--============================================================--
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+local Player = Players.LocalPlayer
+
+--============================================================--
+-- CONFIG
+--============================================================--
+
+-- Semakin besar = semakin ringan
+local CHECK_INTERVAL = 2
+
+-- Pemeriksaan posisi saat weather aktif
+local FORCE_INTERVAL = 0.5
+
+-- Tetap menggunakan exact CFrame
+local FORCE_CFRAME = true
+
+--============================================================--
+-- WEATHER LOCATIONS
+--============================================================--
+
+local Locations = {
+
+    ES = CFrame.new(
+        -1096.22998,
+        138.323044,
+        5619.18994,
+        0.887095034,
+        7.43281419e-08,
+        -0.461586803,
+        -1.00332009e-07,
+        1,
+        -3.17944213e-08,
+        0.461586803,
+        7.45166062e-08,
+        0.887095034
+    ),
+
+    PETIR = CFrame.new(
+        -794.318909,
+        101.366158,
+        5665.493164,
+        -0.992839456,
+        1.0252208e-08,
+        0.119456381,
+        6.01107208e-09,
+        1,
+        -3.58639625e-08,
+        -0.119456381,
+        -3.48890943e-08,
+        -0.992839456
+    ),
+
+    LAVA = CFrame.new(
+        -608.154785,
+        98.0565262,
+        5573.12061,
+        0.250306308,
+        -3.45411983e-08,
+        0.968166709,
+        -7.61222196e-09,
+        1,
+        3.76449485e-08,
+        -0.968166709,
+        -1.67926686e-08,
+        0.250306308
+    )
+}
+
+--============================================================--
+-- WEATHER -> TARGET
+--============================================================--
+
+local WeatherLocations = {
+    ["storm elemental event"] = "PETIR",
+    ["blizzard elemental event"] = "ES",
+    ["volcano elemental event"] = "LAVA"
+}
+
+--============================================================--
+-- REMOVE OLD GUI
+--============================================================--
+
+local OldGUI = CoreGui:FindFirstChild("ElementalWeatherGUI")
+
+if OldGUI then
+    OldGUI:Destroy()
+end
+
+--============================================================--
+-- GUI
+--============================================================--
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ElementalWeatherGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = CoreGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(300, 190)
+Main.Position = UDim2.new(0, 20, 0.5, -95)
+Main.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+Main.BorderSizePixel = 0
+Main.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = Main
+
+--============================================================--
+-- TITLE
+--============================================================--
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -50, 0, 35)
+Title.Position = UDim2.fromOffset(10, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "ELEMENTAL WEATHER"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 17
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
+
+--============================================================--
+-- MINIMIZE
+--============================================================--
+
+local Minimize = Instance.new("TextButton")
+Minimize.Size = UDim2.fromOffset(35, 30)
+Minimize.Position = UDim2.new(1, -40, 0, 3)
+Minimize.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+Minimize.BorderSizePixel = 0
+Minimize.Text = "-"
+Minimize.TextColor3 = Color3.fromRGB(255, 255, 255)
+Minimize.TextSize = 20
+Minimize.Font = Enum.Font.GothamBold
+Minimize.Parent = Main
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(0, 7)
+MinCorner.Parent = Minimize
+
+--============================================================--
+-- WEATHER TITLE
+--============================================================--
+
+local WeatherTitle = Instance.new("TextLabel")
+WeatherTitle.Size = UDim2.new(1, -20, 0, 25)
+WeatherTitle.Position = UDim2.fromOffset(10, 45)
+WeatherTitle.BackgroundTransparency = 1
+WeatherTitle.Text = "ACTIVE WEATHER"
+WeatherTitle.TextColor3 = Color3.fromRGB(170, 170, 170)
+WeatherTitle.TextSize = 13
+WeatherTitle.Font = Enum.Font.GothamBold
+WeatherTitle.TextXAlignment = Enum.TextXAlignment.Left
+WeatherTitle.Parent = Main
+
+--============================================================--
+-- WEATHER LABEL
+--============================================================--
+
+local WeatherLabel = Instance.new("TextLabel")
+WeatherLabel.Size = UDim2.new(1, -20, 0, 35)
+WeatherLabel.Position = UDim2.fromOffset(10, 68)
+WeatherLabel.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+WeatherLabel.BorderSizePixel = 0
+WeatherLabel.Text = "NONE"
+WeatherLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+WeatherLabel.TextSize = 16
+WeatherLabel.Font = Enum.Font.GothamBold
+WeatherLabel.Parent = Main
+
+local WeatherCorner = Instance.new("UICorner")
+WeatherCorner.CornerRadius = UDim.new(0, 7)
+WeatherCorner.Parent = WeatherLabel
+
+--============================================================--
+-- STATUS
+--============================================================--
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(1, -20, 0, 25)
+StatusLabel.Position = UDim2.fromOffset(10, 112)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Status: Monitoring..."
+StatusLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+StatusLabel.TextSize = 13
+StatusLabel.Font = Enum.Font.Gotham
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+StatusLabel.Parent = Main
+
+--============================================================--
+-- TARGET
+--============================================================--
+
+local TargetLabel = Instance.new("TextLabel")
+TargetLabel.Size = UDim2.new(1, -20, 0, 25)
+TargetLabel.Position = UDim2.fromOffset(10, 140)
+TargetLabel.BackgroundTransparency = 1
+TargetLabel.Text = "Target: NONE"
+TargetLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+TargetLabel.TextSize = 13
+TargetLabel.Font = Enum.Font.Gotham
+TargetLabel.TextXAlignment = Enum.TextXAlignment.Left
+TargetLabel.Parent = Main
+
+--============================================================--
+-- GUI UPDATE CACHE
+--============================================================--
+
+local LastWeatherText
+local LastTargetText
+local LastStatusText
+
+local function setLabel(label, value, cacheName)
+
+    if cacheName == 1 then
+
+        if LastWeatherText == value then
+            return
+        end
+
+        LastWeatherText = value
+
+    elseif cacheName == 2 then
+
+        if LastTargetText == value then
+            return
+        end
+
+        LastTargetText = value
+
+    elseif cacheName == 3 then
+
+        if LastStatusText == value then
+            return
+        end
+
+        LastStatusText = value
+
+    end
+
+    label.Text = value
+end
+
+local function updateGUI(weather, target, status)
+
+    setLabel(
+        WeatherLabel,
+        weather or "NONE",
+        1
+    )
+
+    setLabel(
+        TargetLabel,
+        target and ("Target: " .. target) or "Target: NONE",
+        2
+    )
+
+    setLabel(
+        StatusLabel,
+        "Status: " .. (status or "Monitoring..."),
+        3
+    )
+
+end
+
+--============================================================--
+-- MINIMIZE
+--============================================================--
+
+local Minimized = false
+
+Minimize.MouseButton1Click:Connect(function()
+
+    Minimized = not Minimized
+
+    local Visible = not Minimized
+
+    WeatherTitle.Visible = Visible
+    WeatherLabel.Visible = Visible
+    StatusLabel.Visible = Visible
+    TargetLabel.Visible = Visible
+
+    Main.Size = Visible
+        and UDim2.fromOffset(300, 190)
+        or UDim2.fromOffset(300, 40)
+
+    Minimize.Text = Visible and "-" or "+"
+
+end)
+
+--============================================================--
+-- DRAG
+--============================================================--
+
+local Dragging = false
+local DragStart
+local StartPosition
+
+Title.InputBegan:Connect(function(input)
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+
+        Dragging = true
+        DragStart = input.Position
+        StartPosition = Main.Position
+
+    end
+
+end)
+
+Title.InputEnded:Connect(function(input)
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = false
+    end
+
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+
+    if not Dragging then
+        return
+    end
+
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement then
+        return
+    end
+
+    local Delta = input.Position - DragStart
+
+    Main.Position = UDim2.new(
+        StartPosition.X.Scale,
+        StartPosition.X.Offset + Delta.X,
+        StartPosition.Y.Scale,
+        StartPosition.Y.Offset + Delta.Y
+    )
+
+end)
+
+--============================================================--
+-- SERVER BROWSER CACHE
+--============================================================--
+
+local ServerBrowserReplion = nil
+local ReplionSearchFinished = false
+
+local function getServerBrowserReplion()
+
+    if ServerBrowserReplion then
+        return ServerBrowserReplion
+    end
+
+    if ReplionSearchFinished then
+        return nil
+    end
+
+    if not getgc then
+        ReplionSearchFinished = true
+        return nil
+    end
+
+    local Success, Objects = pcall(getgc, true)
+
+    if not Success or not Objects then
+        return nil
+    end
+
+    for _, Object in pairs(Objects) do
+
+        if typeof(Object) == "table" then
+
+            local SuccessName, Name = pcall(tostring, Object)
+
+            if SuccessName and Name == "Replion<ServerBrowser>" then
+
+                ServerBrowserReplion = Object
+
+                return Object
+            end
+
+        end
+
+    end
+
+    return nil
+end
+
+--============================================================--
+-- CURRENT SERVER
+--============================================================--
+
+local function getCurrentServer()
+
+    local Replion = getServerBrowserReplion()
+
+    if not Replion then
+        return nil
+    end
+
+    local Success, Data = pcall(function()
+        return Replion.Data
+    end)
+
+    if not Success or typeof(Data) ~= "table" then
+        return nil
+    end
+
+    local Servers = Data.Servers
+
+    if typeof(Servers) ~= "table" then
+        return nil
+    end
+
+    for _, Server in pairs(Servers) do
+
+        if typeof(Server) == "table"
+            and Server.JobId == game.JobId then
+
+            return Server
+        end
+
+    end
+
+    return nil
+end
+
+--============================================================--
+-- ACTIVE WEATHER
+--============================================================--
+
+local function getActiveWeather()
+
+    local Server = getCurrentServer()
+
+    if not Server then
+        return nil
+    end
+
+    local Events = Server.Events
+
+    if typeof(Events) ~= "table" then
+        return nil
+    end
+
+    for _, Event in pairs(Events) do
+
+        if typeof(Event) == "string" then
+
+            local Target =
+                WeatherLocations[string.lower(Event)]
+
+            if Target then
+                return Event, Target
+            end
+
+        end
+
+    end
+
+    return nil
+end
+
+--============================================================--
+-- CHARACTER ROOT
+--============================================================--
+
+local function getRoot()
+
+    local Character = Player.Character
+
+    if not Character then
+        return nil
+    end
+
+    return Character:FindFirstChild("HumanoidRootPart")
+end
+
+--============================================================--
+-- STATE
+--============================================================--
+
+local SavedLocation = nil
+
+local CurrentWeather = nil
+local CurrentTarget = nil
+
+local WeatherActive = false
+
+--============================================================--
+-- EXACT CFRAME
+--============================================================--
+
+local function isExactCFrame(Root, Target)
+
+    return Root
+        and Target
+        and Root.CFrame == Target
+end
+
+--============================================================--
+-- ENFORCE POSITION
+--============================================================--
+
+local function enforceWeatherLocation()
+
+    if not FORCE_CFRAME then
+        return
+    end
+
+    if not WeatherActive then
+        return
+    end
+
+    local Target = Locations[CurrentTarget]
+
+    if not Target then
+        return
+    end
+
+    local Root = getRoot()
+
+    if not Root then
+        return
+    end
+
+    if not isExactCFrame(Root, Target) then
+        Root.CFrame = Target
+    end
+
+end
+
+--============================================================--
+-- START WEATHER
+--============================================================--
+
+local function startWeather(WeatherName, TargetName)
+
+    local Target = Locations[TargetName]
+
+    if not Target then
+        return
+    end
+
+    local Root = getRoot()
+
+    if not Root then
+        return
+    end
+
+    -- Simpan lokasi sebelum teleport
+    SavedLocation = Root.CFrame
+
+    CurrentWeather = WeatherName
+    CurrentTarget = TargetName
+    WeatherActive = true
+
+    updateGUI(
+        WeatherName,
+        TargetName,
+        "TELEPORTING..."
+    )
+
+    Root.CFrame = Target
+
+    updateGUI(
+        WeatherName,
+        TargetName,
+        "WEATHER ACTIVE"
+    )
+
+end
+
+--============================================================--
+-- STOP WEATHER
+--============================================================--
+
+local function stopWeather()
+
+    if not WeatherActive then
+        return
+    end
+
+    local ReturnLocation = SavedLocation
+
+    WeatherActive = false
+
+    CurrentWeather = nil
+    CurrentTarget = nil
+
+    updateGUI(
+        nil,
+        nil,
+        "RETURNING..."
+    )
+
+    if ReturnLocation then
+
+        local Root = getRoot()
+
+        if Root then
+            Root.CFrame = ReturnLocation
+        end
+
+    end
+
+    SavedLocation = nil
+
+    updateGUI(
+        nil,
+        nil,
+        "Monitoring..."
+    )
+
+end
+
+--============================================================--
+-- MAIN WEATHER LOOP
+--============================================================--
+
+task.spawn(function()
+
+    while true do
+
+        task.wait(CHECK_INTERVAL)
+
+        local WeatherName, TargetName =
+            getActiveWeather()
+
+        --====================================================--
+        -- WEATHER ACTIVE
+        --====================================================--
+
+        if WeatherName then
+
+            if not WeatherActive then
+
+                -- Weather baru
+                startWeather(
+                    WeatherName,
+                    TargetName
+                )
+
+            else
+
+                -- Weather masih aktif
+                if CurrentWeather ~= WeatherName
+                    or CurrentTarget ~= TargetName then
+
+                    CurrentWeather = WeatherName
+                    CurrentTarget = TargetName
+
+                    updateGUI(
+                        WeatherName,
+                        TargetName,
+                        "WEATHER ACTIVE"
+                    )
+
+                    -- Jika weather berubah ke target lain
+                    local NewTarget = Locations[TargetName]
+
+                    if NewTarget then
+                        local Root = getRoot()
+
+                        if Root then
+                            Root.CFrame = NewTarget
+                        end
+                    end
+
+                end
+
+            end
+
+        --====================================================--
+        -- WEATHER TIDAK ADA
+        --====================================================--
+
+        elseif WeatherActive then
+
+            stopWeather()
+
+        end
+
+    end
+
+end)
+
+--============================================================--
+-- LIGHT POSITION LOOP
+--============================================================--
+
+task.spawn(function()
+
+    while true do
+
+        task.wait(FORCE_INTERVAL)
+
+        if WeatherActive then
+            enforceWeatherLocation()
+        end
+
+    end
+
+end)
+
+--============================================================--
+-- CHARACTER RESPAWN
+--============================================================--
+
+Player.CharacterAdded:Connect(function(Character)
+
+    local Root = Character:WaitForChild(
+        "HumanoidRootPart",
+        10
+    )
+
+    if not Root then
+        return
+    end
+
+    if WeatherActive and CurrentTarget then
+
+        task.wait(0.2)
+
+        local Target = Locations[CurrentTarget]
+
+        if Target then
+            Root.CFrame = Target
+        end
+
+    end
+
+end)
+
+--============================================================--
+-- INITIAL GUI
+--============================================================--
+
+updateGUI(
+    nil,
+    nil,
+    "Monitoring..."
+)
+
+--============================================================--
+-- CONSOLE
+--============================================================--
+
+print("========================================")
+print("ELEMENTAL WEATHER AUTO TELEPORT")
+print("ULTRA LIGHTWEIGHT V2")
+print("========================================")
+print("JobId:", game.JobId)
+print("Weather Check:", CHECK_INTERVAL, "sec")
+print("Position Check:", FORCE_INTERVAL, "sec")
+print("Server Hop: OFF")
+print("Exact CFrame: ON")
+print("========================================")
